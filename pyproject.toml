@@ -3,7 +3,8 @@ name = "peakwhale-helm"
 version = "0.2.0"
 description = "Local-first research assistant and MCP server that answers questions from your own database and documents, with sources."
 readme = "README.md"
-requires-python = ">=3.11"
+# 3.11.5 is the oldest Python that the fixed soupsieve release (>=4.0) supports.
+requires-python = ">=3.11.5"
 license = "Apache-2.0"
 authors = [{ name = "Aditya Rao (Addy) Kaveti", email = "ad.rkav@gmail.com" }]
 keywords = ["mcp", "duckdb", "rag", "langgraph", "ollama", "research-assistant"]
@@ -35,7 +36,7 @@ ui = [
     "peakwhale-helm[agent]",
     "chainlit>=2.10.1",
 ]
-# Optional stock price fallback through yfinance
+# Stock prices through yfinance
 market = [
     "yfinance>=0.2.66",
 ]
