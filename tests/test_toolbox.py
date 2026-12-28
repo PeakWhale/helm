@@ -1,5 +1,5 @@
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -71,19 +71,18 @@ class _FakeColumn:
 
     def __init__(self, rows):
         self.rows = rows
-        self.iloc = [price for _, price in rows]
         self.index = [day for day, _ in rows]
 
-    def __len__(self):
-        return len(self.rows)
+    def __iter__(self):
+        return iter([price for _, price in self.rows])
 
     def dropna(self):
         return _FakeColumn([row for row in self.rows if row[1] is not None])
 
 
-def _fake_yfinance(monkeypatch, rows, currency):
+def _fake_yfinance(monkeypatch, rows, currency, closes_at=None):
     class Ticker:
-        history_metadata = {"currency": currency}
+        history_metadata = {"currency": currency, "currentTradingPeriod": {"regular": {"end": closes_at}}}
 
         def __init__(self, symbol):
             pass
@@ -100,6 +99,17 @@ def test_stock_price_from_yfinance_uses_price_and_date_of_the_same_row(monkeypat
     assert get_stock_price("msft") == "Ticker: MSFT\nPrice: $99.50\nAs of: 2026-10-08 (daily close, yfinance)"
     _fake_yfinance(monkeypatch, [(days[0], 85.2)], "EUR")
     assert "Price: 85.20 EUR" in get_stock_price("BMW.DE")
+
+
+def test_stock_price_skips_a_day_that_is_still_trading(monkeypatch):
+    now = datetime.now(timezone.utc)
+    rows = [(now - timedelta(days=1), 99.5), (now, 101.25)]
+    end_of_day = now.replace(hour=23, minute=59, second=59, microsecond=999999)
+    for closes_at in (end_of_day, end_of_day.timestamp()):
+        _fake_yfinance(monkeypatch, rows, "USD", closes_at)
+        assert "Price: $99.50" in get_stock_price("MSFT")
+    _fake_yfinance(monkeypatch, rows, "USD", now.replace(hour=0, minute=0, second=0, microsecond=0))
+    assert "Price: $101.25" in get_stock_price("MSFT")
 
 
 def test_stock_price_without_yfinance_says_what_to_install(monkeypatch):

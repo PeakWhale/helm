@@ -8,6 +8,7 @@ key page instead of data, so the extra is the reliable way to get prices.
 from __future__ import annotations
 
 import csv
+import datetime as dt
 import io
 import logging
 import re
@@ -69,12 +70,25 @@ def _parse_stooq(text: str) -> tuple[float, str]:
 def _from_yfinance(yf: Any, symbol: str) -> str:
     stock = yf.Ticker(symbol)
     closes = stock.history(period="5d", interval="1d")["Close"].dropna()
-    if len(closes) == 0:
-        raise MarketError("no recent prices for this ticker")
+    info = stock.history_metadata or {}
     # Price and date from the same row: the newest row can have a date but no price yet.
-    price, day = float(closes.iloc[-1]), str(closes.index[-1].date())
-    currency = (stock.history_metadata or {}).get("currency")
-    return _price_text(symbol, price, currency, day, "yfinance")
+    rows = [(day, float(price)) for day, price in zip(closes.index, closes)]
+    if rows and _still_trading(rows[-1][0], info):
+        rows.pop()  # today's row holds the latest trade, not a closing price
+    if not rows:
+        raise MarketError("no recent closing price for this ticker")
+    day, price = rows[-1]
+    return _price_text(symbol, price, info.get("currency"), str(day.date()), "yfinance")
+
+
+def _still_trading(day: Any, info: dict[str, Any]) -> bool:
+    """True when ``day`` is a trading day that has not closed yet."""
+    end = ((info.get("currentTradingPeriod") or {}).get("regular") or {}).get("end")
+    if end is None:
+        return False
+    if isinstance(end, (int, float)):  # yfinance usually turns this into a date and time
+        end = dt.datetime.fromtimestamp(end, day.tzinfo or dt.timezone.utc)
+    return day.date() == end.date() and dt.datetime.now(dt.timezone.utc) < end
 
 
 def get_stock_price(ticker: str, fetch: Fetcher | None = None) -> str:
