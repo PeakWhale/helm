@@ -51,7 +51,10 @@ jobs:
         uses: astral-sh/setup-uv@v6
 
       # Every locked package, all extras included, checked against the PyPI advisory database.
+      # Accepted for now: CVE-2026-137940 (pillow, a crash in ImageMath). No fixed release exists
+      # yet; the CVE record names 13.1.0 as the fix. Helm gets pillow only through reportlab, and neither
+      # uses ImageMath. Remove the ignore when 13.1.0 is in uv.lock.
       - name: Dependency audit
         run: |
           uv export --frozen --all-extras --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
-          uvx --from pip-audit==2.10.1 pip-audit --strict --disable-pip --progress-spinner off -r "$RUNNER_TEMP/requirements.txt"
+          uvx --from pip-audit==2.10.1 pip-audit --strict --ignore-vuln CVE-2026-137940 --disable-pip --progress-spinner off -r "$RUNNER_TEMP/requirements.txt"
