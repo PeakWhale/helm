@@ -4,7 +4,14 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from peakwhale_helm.config import ConfigError, describe_settings, detect_db_kind, load_settings, redact_url
+from peakwhale_helm.config import (
+    ConfigError,
+    describe_settings,
+    detect_db_kind,
+    load_settings,
+    log_level,
+    redact_url,
+)
 from peakwhale_helm.demo import DEMO_SAVED_QUERIES
 
 REPO = Path(__file__).resolve().parents[1]
@@ -186,3 +193,10 @@ def test_password_is_hidden_in_other_connection_strings():
     assert redact_url("postgresql://me@host/db?password=secret&sslmode=require") == (
         "postgresql://me:***@host/db?password=***&sslmode=require"
     )
+
+
+def test_log_level_accepts_lower_case_and_explains_a_bad_value():
+    assert log_level("INFO", env={}) == "INFO"
+    assert log_level("INFO", env={"HELM_LOG_LEVEL": " debug "}) == "DEBUG"
+    with pytest.raises(ConfigError, match="HELM_LOG_LEVEL"):
+        log_level("INFO", env={"HELM_LOG_LEVEL": "loud"})

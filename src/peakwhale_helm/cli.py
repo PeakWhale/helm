@@ -9,11 +9,10 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
-import os
 import sys
 
 from .assistant import Assistant
-from .config import ConfigError, Settings, load_settings
+from .config import ConfigError, Settings, load_settings, log_level
 from .formatting import shorten
 from .toolbox import Toolbox
 from .toolset import LocalToolSet
@@ -51,9 +50,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--no-llm", action="store_true", help="Use the rule-based fallback only")
     parser.add_argument("-v", "--verbose", action="store_true", help="Show tool calls on stderr")
     args = parser.parse_args(argv)
-    logging.basicConfig(level=os.environ.get("HELM_LOG_LEVEL", "WARNING"), stream=sys.stderr)
 
     try:
+        logging.basicConfig(level=log_level("WARNING"), stream=sys.stderr)
         settings = load_settings(args.config)
     except ConfigError as exc:
         print(f"helm-ask: configuration problem: {exc}", file=sys.stderr)

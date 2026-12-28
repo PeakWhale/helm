@@ -3,7 +3,7 @@
 # PeakWhale™ Helm
 ### Ask your own data. Get answers with sources.
 
-![Python](https://img.shields.io/badge/Python-3.11%2B-blue)
+![Python](https://img.shields.io/badge/Python-3.11.5%2B-blue)
 ![MCP](https://img.shields.io/badge/MCP-Server-informational)
 ![LangGraph](https://img.shields.io/badge/LangGraph-Agent-9cf)
 ![Ollama](https://img.shields.io/badge/Local%20LLM-Ollama-lightgrey)
@@ -22,7 +22,7 @@
 
 ## Quick start (demo)
 
-You need Python 3.11 to 3.14 and [uv](https://docs.astral.sh/uv/).
+You need [uv](https://docs.astral.sh/uv/) and Python 3.11.5 to 3.14 (3.13 at most for the chat UI, because Chainlit does not support 3.14 yet). uv downloads a matching Python if you do not have one.
 
 ```bash
 git clone https://github.com/PeakWhale/helm && cd helm
@@ -58,7 +58,7 @@ The planner can call several tools and use one result in the next call. Each too
 | `list_documents` / `search_documents` | files, and the best matching chunks with file name and chunk number |
 | `get_stock_price` / `analyze_sentiment` | optional, off by default |
 
-Turn the optional tools on with `[tools]` in `helm.toml`, or with `HELM_ENABLE_MARKET=1` (stock prices, calls the internet) and `HELM_ENABLE_SENTIMENT=1` (FinBERT, needs the `ml` extra). In an MCP client, put these in the `env` block.
+Turn the optional tools on with `[tools]` in `helm.toml`, or with `HELM_ENABLE_MARKET=1` (stock prices, calls the internet, needs the `market` extra to work reliably) and `HELM_ENABLE_SENTIMENT=1` (FinBERT, needs the `ml` extra). In an MCP client, put these in the `env` block.
 
 ## Use it with your own data
 
@@ -90,7 +90,7 @@ Environment variables win over `helm.toml`. `HELM_CONFIG` picks another TOML fil
 | `HELM_EMBEDDING_MODEL` | `[documents] embedding_model` | `sentence-transformers/all-MiniLM-L6-v2` | model for `embeddings` |
 | `HELM_MAX_ROWS` | `[limits] max_rows` | `200` | most rows one query returns |
 | `HELM_QUERY_TIMEOUT` | `[limits] query_timeout_seconds` | `30` | seconds before a query is stopped |
-| `HELM_ENABLE_MARKET` | `[tools] market` | off | `get_stock_price` tool (calls the internet) |
+| `HELM_ENABLE_MARKET` | `[tools] market` | off | `get_stock_price` tool (calls the internet; install the `market` extra) |
 | `HELM_ENABLE_SENTIMENT` | `[tools] sentiment` | off | `analyze_sentiment` tool (needs the `ml` extra) |
 | `HELM_LLM_PROVIDER` | `[llm] provider` | `ollama` | `ollama`, `openai` (any OpenAI-compatible API) or `none` |
 | `HELM_LLM_MODEL` | `[llm] model` | `llama3.2` for Ollama | model name |

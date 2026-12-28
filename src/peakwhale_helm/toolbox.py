@@ -44,7 +44,7 @@ TOOL_DESCRIPTIONS = {
         "path contains a word or an id (for example a customer id)."
     ),
     "get_stock_price": (
-        "Get the latest daily closing price for a stock ticker such as AAPL. This calls the internet (Stooq)."
+        "Get the latest daily closing price for a stock ticker such as AAPL. This calls the internet (Yahoo Finance or Stooq)."
     ),
     "analyze_sentiment": (
         "Score the financial sentiment (positive, negative or neutral) of a short text with the FinBERT model."
