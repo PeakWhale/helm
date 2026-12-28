@@ -30,7 +30,7 @@ max_rows = 200              # rows returned by one query at most
 query_timeout_seconds = 30  # a query that runs longer is stopped
 
 [tools]
-market = false     # get_stock_price (calls the internet)
+market = false     # get_stock_price (calls the internet; install the `market` extra)
 sentiment = false  # analyze_sentiment (FinBERT, needs `uv sync --extra ml`)
 
 [llm]

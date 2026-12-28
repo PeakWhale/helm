@@ -18,7 +18,7 @@ from typing import Annotated
 from pydantic import Field
 
 from . import __version__
-from .config import ConfigError, Settings, describe_settings, load_settings
+from .config import ConfigError, Settings, describe_settings, load_settings, log_level
 from .toolbox import Toolbox, ToolError
 
 logger = logging.getLogger("helm.mcp")
@@ -137,12 +137,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = parser.parse_args(argv)
 
-    logging.basicConfig(
-        level=os.environ.get("HELM_LOG_LEVEL", "INFO"),
-        stream=sys.stderr,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
     try:
+        logging.basicConfig(
+            level=log_level("INFO"),
+            stream=sys.stderr,
+            format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        )
         settings = load_settings(args.config)
     except ConfigError as exc:
         print(f"helm-mcp: configuration problem: {exc}", file=sys.stderr)

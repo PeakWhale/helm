@@ -15,7 +15,8 @@ def format_value(value: Any) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, float):
-        return f"{value:.10g}"
+        # 15 digits is what a float can hold. Fewer would round large totals (123456789.25).
+        return f"{value:.15g}"
     if isinstance(value, decimal.Decimal):
         return format(value, "f")
     if isinstance(value, _dt.datetime):

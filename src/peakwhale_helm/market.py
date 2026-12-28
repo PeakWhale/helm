@@ -1,7 +1,8 @@
 """Optional stock price tool (turned off by default; it calls the internet).
 
-Primary source: the free Stooq daily CSV (no API key). If that fails and
-``yfinance`` is installed (``uv sync --extra market``), it is used as a fallback.
+Primary source: ``yfinance`` (``uv sync --extra market``). Without it, or when it
+fails, Helm tries the Stooq daily CSV. Since 2026 Stooq often answers with an API
+key page instead of data, so the extra is the reliable way to get prices.
 """
 
 from __future__ import annotations
@@ -10,8 +11,9 @@ import csv
 import io
 import logging
 import re
+import urllib.parse
 import urllib.request
-from typing import Callable
+from typing import Any, Callable
 
 logger = logging.getLogger("helm.market")
 
@@ -30,8 +32,18 @@ def clean_ticker(ticker: str) -> str:
 
 
 def _stooq_symbol(ticker: str) -> str:
-    t = ticker.lstrip("^")
-    return t.lower() if "." in t else f"{t.lower()}.us"
+    # An index keeps its ^. Without it, ^DJT (an index) would become djt.us (a company).
+    t = ticker.lower()
+    return t if "." in t or t.startswith("^") else f"{t}.us"
+
+
+def _price_text(symbol: str, price: float, currency: str | None, as_of: str, source: str) -> str:
+    amount = f"{price:,.2f}"
+    if currency == "USD":
+        amount = f"${amount}"
+    elif currency:
+        amount = f"{amount} {currency}"
+    return f"Ticker: {symbol}\nPrice: {amount}\nAs of: {as_of or 'latest'} (daily close, {source})"
 
 
 def _http_get(url: str) -> str:
@@ -43,47 +55,56 @@ def _http_get(url: str) -> str:
 def _parse_stooq(text: str) -> tuple[float, str]:
     body = (text or "").strip()
     if not body or body.lstrip().lower().startswith("<"):
-        raise MarketError("Stooq did not return CSV data")
+        raise MarketError("no CSV data (it may ask for an API key)")
     rows = [row for row in csv.DictReader(io.StringIO(body)) if row]
     if not rows:
-        raise MarketError("Stooq returned no rows")
+        raise MarketError("no rows")
     row = rows[-1]
     close = (row.get("Close") or row.get("close") or "").strip()
     if not close or close.lower() in {"nan", "null", "n/d"}:
-        raise MarketError("Stooq has no close price for this ticker")
+        raise MarketError("no close price for this ticker")
     return float(close), (row.get("Date") or row.get("date") or "").strip()
+
+
+def _from_yfinance(yf: Any, symbol: str) -> str:
+    stock = yf.Ticker(symbol)
+    closes = stock.history(period="5d", interval="1d")["Close"].dropna()
+    if len(closes) == 0:
+        raise MarketError("no recent prices for this ticker")
+    # Price and date from the same row: the newest row can have a date but no price yet.
+    price, day = float(closes.iloc[-1]), str(closes.index[-1].date())
+    currency = (stock.history_metadata or {}).get("currency")
+    return _price_text(symbol, price, currency, day, "yfinance")
 
 
 def get_stock_price(ticker: str, fetch: Fetcher | None = None) -> str:
     symbol = clean_ticker(ticker)
     if not symbol:
         raise MarketError("Missing ticker. Try AAPL or $TSLA.")
-    live = fetch is None  # a fetcher passed in (tests) means: do not touch the network
-    fetch = fetch or _http_get
     errors = []
-    for url in (
-        f"https://stooq.com/q/d/l/?s={_stooq_symbol(symbol)}&i=d",
-        f"https://stooq.com/q/l/?s={_stooq_symbol(symbol)}&f=sd2t2ohlcv&h&e=csv",
-    ):
-        try:
-            price, as_of = _parse_stooq(fetch(url))
-            return f"Ticker: {symbol}\nPrice: ${price:,.2f}\nAs of: {as_of or 'latest'} (daily close, Stooq)"
-        except Exception as exc:  # network errors, bad CSV
-            errors.append(str(exc))
-
-    yf = None
-    if live:
+    hint = ""
+    if fetch is None:  # a fetcher passed in (tests) means: do not touch the network
+        fetch = _http_get
         try:
             import yfinance as yf  # optional extra: uv sync --extra market
         except ImportError:
-            yf = None
-    if yf is not None:
+            hint = " Install the market extra for a more reliable source: uv sync --extra market"
+        else:
+            try:
+                return _from_yfinance(yf, symbol)
+            except Exception as exc:
+                errors.append(f"yfinance: {exc}")
+
+    stooq = _stooq_symbol(symbol)
+    query = urllib.parse.quote(stooq)
+    for url in (
+        f"https://stooq.com/q/d/l/?s={query}&i=d",
+        f"https://stooq.com/q/l/?s={query}&f=sd2t2ohlcv&h&e=csv",
+    ):
         try:
-            history = yf.Ticker(symbol).history(period="5d", interval="1d")
-            if history is not None and not history.empty:
-                close = float(history["Close"].dropna().iloc[-1])
-                day = str(history.index[-1].date())
-                return f"Ticker: {symbol}\nPrice: ${close:,.2f}\nAs of: {day} (daily close, yfinance)"
-        except Exception as exc:
-            errors.append(f"yfinance: {exc}")
-    raise MarketError(f"Market data is unavailable for {symbol}. Last error: {errors[-1] if errors else 'unknown'}")
+            price, as_of = _parse_stooq(fetch(url))
+            # Stooq does not say the currency. Only US listings are sure to be in dollars.
+            return _price_text(symbol, price, "USD" if stooq.endswith(".us") else None, as_of, "Stooq")
+        except Exception as exc:  # network errors, bad CSV
+            errors.append(f"Stooq: {exc}")
+    raise MarketError(f"Market data is unavailable for {symbol}. {'; '.join(dict.fromkeys(errors))}.{hint}")

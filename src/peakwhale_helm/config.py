@@ -13,6 +13,7 @@ current working directory.
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import tomllib
@@ -88,6 +89,14 @@ class Settings:
             db_kind=detect_db_kind(target),
             docs_dir=Path(docs) if docs is not None else None,
         )
+
+
+def log_level(default: str, env: Mapping[str, str] | None = None) -> str:
+    """The log level from HELM_LOG_LEVEL, in upper or lower case."""
+    value = (os.environ if env is None else env).get("HELM_LOG_LEVEL", "").strip().upper() or default
+    if value not in logging.getLevelNamesMapping():
+        raise ConfigError(f"HELM_LOG_LEVEL must be DEBUG, INFO, WARNING or ERROR, got {value!r}")
+    return value
 
 
 _TRUE = {"1", "true", "yes", "on"}

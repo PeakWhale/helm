@@ -15,7 +15,7 @@ from pathlib import Path
 import chainlit as cl
 
 from peakwhale_helm.assistant import Assistant, clean_for_history
-from peakwhale_helm.config import load_settings
+from peakwhale_helm.config import load_settings, redact_url
 from peakwhale_helm.demo import DEMO_SAVED_QUERIES
 from peakwhale_helm.llm import build_chat_model
 from peakwhale_helm.toolset import MCPToolSet
@@ -50,13 +50,15 @@ async def start() -> None:
         planner = f"LLM planner: **{chat.label}**"
     else:
         planner = f"LLM planner: off, using the rule-based fallback. Reason: {chat.problem}"
+    # A PostgreSQL URL can hold a password, so never show it as is.
+    database = redact_url(settings.db_target) if settings.db_kind == "postgres" else Path(settings.db_target).name
     docs = settings.docs_dir.name if settings.docs_dir else "none"
     questions = DEMO_QUESTIONS if settings.saved_queries == DEMO_SAVED_QUERIES else GENERIC_QUESTIONS
     examples = "\n".join(f"{n}. {q}" for n, q in enumerate(questions, start=1))
     await cl.Message(
         content=(
             "⚓ **PeakWhale Helm is ready**\n\n"
-            f"- Database: {settings.db_kind} ({Path(settings.db_target).name})\n"
+            f"- Database: {settings.db_kind} ({database})\n"
             f"- Documents: {docs} ({settings.retriever} search)\n"
             f"- Tools: {', '.join(toolset.names)}\n"
             f"- {planner}\n\n"

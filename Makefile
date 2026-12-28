@@ -1,4 +1,4 @@
-.PHONY: install demo ui mcp check ask eval test reset
+.PHONY: install demo ui mcp check eval test reset
 
 install:
 	uv sync --extra ui
